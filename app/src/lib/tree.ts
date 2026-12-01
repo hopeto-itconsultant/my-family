@@ -51,7 +51,7 @@ export function buildTree(
       if (seen.has(key)) continue;
       seen.add(key);
       const child = node(r.from_member);
-      const parent = node(r.to_member);
+      node(r.to_member);
       if (!child.parentIds.includes(r.to_member)) child.parentIds.push(r.to_member);
     } else {
       const lo = r.from_member < r.to_member ? r.from_member : r.to_member;

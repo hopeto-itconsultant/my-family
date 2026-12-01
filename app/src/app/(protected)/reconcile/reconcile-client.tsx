@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LedgerCandidate, StatementRowView } from '@/lib/types';
 import { formatPaise } from '@/lib/money';
@@ -21,30 +21,28 @@ export function ReconcileClient({
   matchedIds: string[];
   unmatchedCount: number;
 }) {
-  const [filter, setFilter] = useState<'all' | 'unmatched' | 'matched'>('unmatched');
+  const [filter, setFilter] = useState<'all' | 'unmatched' | 'matched'>(
+    unmatchedCount === 0 ? 'all' : 'unmatched',
+  );
   const router = useRouter();
-
-  // After a match/unmatch server action mutates data, the parent RSC payload
-  // changes; Next re-renders this tree with fresh props automatically when we
-  // call refresh() (done inside MatchControls). Nothing extra needed here.
-  useEffect(() => {
-    if (unmatchedCount === 0 && filter === 'unmatched') setFilter('all');
-  }, [unmatchedCount, filter]);
+  // When the last unmatched row is cleared, show everything. Derived so we
+  // don't setState from an effect when the server sends a new count.
+  const shown = unmatchedCount === 0 && filter === 'unmatched' ? 'all' : filter;
 
   const visible = initialRows.filter((r) =>
-    filter === 'all' ? true : filter === 'matched' ? r.matched_id !== null : r.matched_id === null,
+    shown === 'all' ? true : shown === 'matched' ? r.matched_id !== null : r.matched_id === null,
   );
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-bold text-sm text-stone-700">Statement rows ({initialRows.length})</h2>
-        <RowFilter value={filter} onChange={setFilter} />
+        <RowFilter value={shown} onChange={setFilter} />
       </div>
 
       {visible.length === 0 ? (
         <p className="text-sm text-stone-500 bg-white ring-1 ring-stone-200 rounded-xl p-4 text-center">
-          {filter === 'unmatched'
+          {shown === 'unmatched'
             ? '🎉 Every imported bank row is matched or explained.'
             : 'Nothing in this view.'}
         </p>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { requireProfile, getDirectory } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { MEMBERSHIP_ROLE_LEVEL, type MembershipRole } from '@/lib/access';
@@ -37,7 +37,7 @@ export default async function UnitPage({ params }: { params: Promise<{ id: strin
   }));
 
   const mine = roster.find((r) => r.member_id === profile.id);
-  let myLevel = profile.role === 'admin' ? 7 : mine && mine.status === 'active'
+  const myLevel = profile.role === 'admin' ? 7 : mine && mine.status === 'active'
     ? MEMBERSHIP_ROLE_LEVEL[mine.member_role] ?? 0
     : 0;
 

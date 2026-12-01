@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { createActorClient, createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { blockViewAsWrite } from '@/lib/view-as-session';
+import { safeNextPath } from '@/lib/view-as-policy';
 import { normalizePhone, tenDigits } from '@/lib/phone';
 import {
   attemptPhonePasswordSignIn,
@@ -29,7 +30,7 @@ export async function signInWithPhone(formData: FormData) {
   if (readOnly) redirect(`/login?error=${encodeURIComponent(readOnly)}`);
   const raw = String(formData.get('phone') ?? '').trim();
   const password = String(formData.get('password') ?? '');
-  const next = String(formData.get('next') || '/');
+  const next = safeNextPath(String(formData.get('next') || '/'));
 
   if (!tenDigits(raw)) {
     redirect(`/login?error=${encodeURIComponent('Enter your 10-digit mobile number.')}`);
@@ -77,7 +78,7 @@ export async function signInWithEmail(formData: FormData) {
   if (error) {
     redirect(`/login?error=${encodeURIComponent(friendlyAuthError(error.message))}&mode=email`);
   }
-  redirect(String(formData.get('next') || '/'));
+  redirect(safeNextPath(String(formData.get('next') || '/')));
 }
 
 export async function signOut() {

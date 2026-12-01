@@ -5,3 +5,8 @@ dist/
 *.local
 dev.log
 .DS_Store
+
+# Local roster seed. It can contain real names and phone numbers and must
+# not be committed. The public repo must not ship a copy.
+supabase/seed_roster.sql
+supabase/.temp/
