@@ -1,35 +1,42 @@
-'use client';
+import Link from 'next/link';
+import { signInWithEmail, signInWithPhone } from '@/app/actions/auth';
 
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
-import { signInWithPhone, signInWithEmail } from '@/app/actions/auth';
+export function loginModeHref(mode: 'phone' | 'email', next: string): string {
+  const params = new URLSearchParams();
+  if (mode === 'email') params.set('mode', 'email');
+  if (next && next !== '/') params.set('next', next);
+  const query = params.toString();
+  return query ? `/login?${query}` : '/login';
+}
 
-export function LoginForm() {
-  const params = useSearchParams();
-  const error = params.get('error');
-  const next = params.get('next') ?? '/';
-  const [mode, setMode] = useState<'phone' | 'email'>(
-    params.get('mode') === 'email' ? 'email' : 'phone',
-  );
+/**
+ * Server-rendered sign-in form. Mode comes from the page's searchParams so
+ * the form is in the HTML (no Suspense hole) and a no-JS POST still works.
+ * The mode links are real anchors, so switching modes works without JS too.
+ */
+export function LoginForm({
+  error,
+  next,
+  mode,
+}: {
+  error: string | null;
+  next: string;
+  mode: 'phone' | 'email';
+}) {
+  const phoneHref = loginModeHref('phone', next);
+  const emailHref = loginModeHref('email', next);
+  const active = 'rounded-lg py-2 text-center bg-white shadow text-teal-800';
+  const idle = 'rounded-lg py-2 text-center text-stone-500';
 
   return (
     <div className="rounded-2xl bg-white text-stone-900 shadow-xl p-6 space-y-4">
-      {/* Mode toggle */}
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm font-medium">
-        <button
-          type="button"
-          onClick={() => setMode('phone')}
-          className={`rounded-lg py-2 transition ${mode === 'phone' ? 'bg-white shadow text-teal-800' : 'text-stone-500'}`}
-        >
+        <Link href={phoneHref} className={mode === 'phone' ? active : idle} aria-current={mode === 'phone' ? 'page' : undefined}>
           📱 Mobile number
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('email')}
-          className={`rounded-lg py-2 transition ${mode === 'email' ? 'bg-white shadow text-teal-800' : 'text-stone-500'}`}
-        >
+        </Link>
+        <Link href={emailHref} className={mode === 'email' ? active : idle} aria-current={mode === 'email' ? 'page' : undefined}>
           ✉️ Email
-        </button>
+        </Link>
       </div>
 
       {mode === 'phone' ? (

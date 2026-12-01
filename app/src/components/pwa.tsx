@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /**
  * Phase 9 PWA glue:
@@ -12,8 +12,29 @@ import { useEffect, useState } from 'react';
  * No secrets or data are stored here; caching policy lives in sw.js.
  */
 
+function subscribeOnline(onStoreChange: () => void) {
+  window.addEventListener('online', onStoreChange);
+  window.addEventListener('offline', onStoreChange);
+  return () => {
+    window.removeEventListener('online', onStoreChange);
+    window.removeEventListener('offline', onStoreChange);
+  };
+}
+
+function onlineSnapshot() {
+  return navigator.onLine;
+}
+
+function onlineServerSnapshot() {
+  return true;
+}
+
+export function useOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, onlineSnapshot, onlineServerSnapshot);
+}
+
 export function PwaClient() {
-  const [offline, setOffline] = useState(false);
+  const online = useOnline();
 
   useEffect(() => {
     if ('serviceWorker' in navigator) {
@@ -21,20 +42,11 @@ export function PwaClient() {
         /* SW failure must never break the app */
       });
     }
-    setOffline(!navigator.onLine);
-    const on = () => setOffline(false);
-    const off = () => setOffline(true);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => {
-      window.removeEventListener('online', on);
-      window.removeEventListener('offline', off);
-    };
   }, []);
 
   return (
     <>
-      {offline && (
+      {!online && (
         <div
           role="status"
           className="fixed top-0 inset-x-0 z-50 bg-amber-600 text-white text-center text-xs font-semibold py-1.5 shadow"
@@ -44,21 +56,4 @@ export function PwaClient() {
       )}
     </>
   );
-}
-
-/** Disable submit buttons while offline — used by mutation-heavy client forms. */
-export function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => {
-      window.removeEventListener('online', on);
-      window.removeEventListener('offline', off);
-    };
-  }, []);
-  return online;
 }

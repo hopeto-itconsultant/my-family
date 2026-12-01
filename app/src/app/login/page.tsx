@@ -1,9 +1,18 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
 import { isSupabaseConfigured } from '@/lib/env';
+import { safeNextPath } from '@/lib/view-as-policy';
 import { LoginForm } from './login-form';
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[]; next?: string | string[]; mode?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const error = typeof params.error === 'string' ? params.error : null;
+  const next = safeNextPath(typeof params.next === 'string' ? params.next : '/');
+  const mode = params.mode === 'email' ? 'email' : 'phone';
+
   return (
     <main className="min-h-dvh flex flex-col items-center justify-center px-6 py-10 bg-gradient-to-b from-teal-900 to-teal-700 text-white">
       <div className="w-full max-w-sm">
@@ -28,14 +37,12 @@ export default function LoginPage() {
               then restart <code className="bg-black/20 px-1 rounded">npm run dev</code>.
             </p>
             <p className="text-teal-200/80">
-              Admins register each relative's mobile number; there is no public
-              sign-up. Ask a family admin if you don't have an account yet.
+              Admins register each relative&apos;s mobile number; there is no public
+              sign-up. Ask a family admin if you don&apos;t have an account yet.
             </p>
           </div>
         ) : (
-          <Suspense>
-            <LoginForm />
-          </Suspense>
+          <LoginForm error={error} next={next} mode={mode} />
         )}
 
         <p className="mt-8 text-center text-xs text-teal-200/70">

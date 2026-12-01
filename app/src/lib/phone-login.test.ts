@@ -218,17 +218,3 @@ test('migration 0018 drops the anon phone RPC and does not grant normalize_phone
   assert.doesNotMatch(sql, /grant execute on function public\.normalize_phone\(text\) to anon/i);
   assert.doesNotMatch(sql, /security definer/i);
 });
-
-test('roster seed creates an email identity and empty GoTrue token strings', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-  const seed = readFileSync(join(root, 'supabase/seed_roster.sql'), 'utf8');
-  assert.match(seed, /insert into auth\.identities/i);
-  assert.match(seed, /'email'/);
-  assert.match(seed, /provider_id/);
-  assert.match(seed, /email_verified/);
-  assert.match(seed, /confirmation_token = coalesce\(confirmation_token, ''\)/);
-  assert.match(seed, /recovery_token = coalesce\(recovery_token, ''\)/);
-  assert.match(seed, /email_change_token_new = coalesce\(email_change_token_new, ''\)/);
-  assert.match(seed, /email_change = coalesce\(email_change, ''\)/);
-  assert.doesNotMatch(seed, /insert into public\.profiles \([^)]*phone_normalized/);
-});

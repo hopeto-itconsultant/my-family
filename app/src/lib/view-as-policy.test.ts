@@ -15,9 +15,11 @@ import {
   previewBlocksMutation,
   previewDeadline,
   previewIsCurrent,
+  safeNextPath,
   tokenIsReadOnlyPreview,
   viewAsWriteBlocked,
 } from './view-as-policy';
+import { isPublicAsset, isPublicPage } from './public-paths';
 import { openPreview, sealPreview } from './view-as-cookie';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -140,8 +142,55 @@ test('every mutating server action checks the preview before it writes', () => {
   }
   const roster = readFileSync(join(dir, 'roster.ts'), 'utf8');
   assert.match(roster, /requireAdminCtx/);
-  const middleware = readFileSync(join(here, '../middleware.ts'), 'utf8');
-  assert.match(middleware, /previewBlocksMutation/);
+  const proxy = readFileSync(join(here, '../proxy.ts'), 'utf8');
+  assert.match(proxy, /previewBlocksMutation/);
+  assert.match(proxy, /export async function proxy/);
+  assert.equal(readdirSync(join(here, '..')).includes('middleware.ts'), false);
   const present = new Set(readdirSync(dir));
   for (const name of mustCall) assert.equal(present.has(name), true);
+});
+
+test('safeNextPath keeps in-app paths and rejects open redirects', () => {
+  assert.equal(safeNextPath('/'), '/');
+  assert.equal(safeNextPath('/fund'), '/fund');
+  assert.equal(safeNextPath('/fund?month=2026-01'), '/fund?month=2026-01');
+  assert.equal(safeNextPath('/members?q=ada'), '/members?q=ada');
+  assert.equal(safeNextPath(null), '/members');
+  assert.equal(safeNextPath(undefined), '/members');
+  assert.equal(safeNextPath(''), '/members');
+  assert.equal(safeNextPath('https://evil.example/phish'), '/members');
+  assert.equal(safeNextPath('//evil.example'), '/members');
+  assert.equal(safeNextPath('/\\evil.example'), '/members');
+  assert.equal(safeNextPath(' /fund'), '/members');
+  assert.equal(safeNextPath('/view-as/exit'), '/members');
+  assert.equal(safeNextPath('/view-as/exit?next=/fund'), '/members');
+});
+
+test('sign-in redirects only through safeNextPath', () => {
+  const src = readFileSync(join(here, '../app/actions/auth.ts'), 'utf8');
+  assert.match(src, /const next = safeNextPath\(String\(formData\.get\('next'\) \|\| '\/'\)\)/);
+  assert.match(src, /redirect\(safeNextPath\(String\(formData\.get\('next'\) \|\| '\/'\)\)\)/);
+  assert.match(src, /redirect\(next\)/);
+  assert.doesNotMatch(src, /redirect\(String\(formData\.get\('next'\)/);
+});
+
+test('the auth proxy keeps the return path, public assets, and /setup', () => {
+  const proxy = readFileSync(join(here, '../proxy.ts'), 'utf8');
+  assert.match(proxy, /safeNextPath\(`\$\{path\}\$\{request\.nextUrl\.search\}`\)/);
+  assert.match(proxy, /isPublicAsset\(path\)/);
+  assert.match(proxy, /isPublicPage\(path\)/);
+  assert.match(proxy, /sw\.js/);
+  assert.match(proxy, /robots\.txt/);
+  assert.match(proxy, /manifest\.webmanifest/);
+  assert.match(proxy, /icons\//);
+
+  for (const asset of ['/sw.js', '/robots.txt', '/manifest.webmanifest', '/favicon.ico', '/icons/app-icon-192.png', '/file.svg']) {
+    assert.equal(isPublicAsset(asset), true, asset);
+  }
+  assert.equal(isPublicAsset('/login'), false);
+  assert.equal(isPublicAsset('/home'), false);
+  assert.equal(isPublicPage('/setup'), true);
+  assert.equal(isPublicPage('/login'), true);
+  assert.equal(isPublicPage('/home'), false);
+  assert.equal(isPublicPage('/fund'), false);
 });

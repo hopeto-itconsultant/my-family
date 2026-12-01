@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { isPublicAsset, isPublicPage } from '@/lib/public-paths';
 import { openPreview, VIEW_AS_COOKIE } from '@/lib/view-as-cookie';
-import { previewBlocksMutation } from '@/lib/view-as-policy';
+import { previewBlocksMutation, safeNextPath } from '@/lib/view-as-policy';
 
 /**
  * Refreshes the Supabase session cookie on every request and enforces the
@@ -10,7 +11,10 @@ import { previewBlocksMutation } from '@/lib/view-as-policy';
  * are missing (preview without Supabase), it passes through so the setup
  * screen can render.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (isPublicAsset(path)) return NextResponse.next();
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) return NextResponse.next();
@@ -37,9 +41,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  const isAuthPage = path.startsWith('/login') || path.startsWith('/auth');
-
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const rawPreview = request.cookies.get(VIEW_AS_COOKIE)?.value;
   const seal = secret && rawPreview ? await openPreview(rawPreview, secret) : null;
@@ -60,9 +61,9 @@ export async function middleware(request: NextRequest) {
     return denied;
   }
 
-  if (!user && !isAuthPage) {
+  if (!user && !isPublicPage(path)) {
     const login = new URL('/login', request.url);
-    login.searchParams.set('next', path);
+    login.searchParams.set('next', safeNextPath(`${path}${request.nextUrl.search}`));
     const redirect = NextResponse.redirect(login);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     if (rawPreview) redirect.cookies.set(VIEW_AS_COOKIE, '', { path: '/', maxAge: 0 });
@@ -77,5 +78,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|robots.txt|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
 };
